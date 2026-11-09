@@ -249,9 +249,12 @@ function searchDetail(item, term) {
   });
   if (d.campione) {
     const c = d.campione;
-    [c.tipo, c.volume, c.conservazione, ...(c.note || [])].filter(Boolean).forEach((x) => {
-      if (has(x)) hits.push({ tab: null, where: "Campione e conservazione", text: x });
-    });
+    // le etichette della sezione sono cercabili anche se non scritte nel testo (es. "stabilità", "conservazione")
+    [[c.tipo, "campione provetta anticoagulante tipo di campione "], [c.volume, "volume campione "], [c.conservazione, "conservazione stabilita stabile del campione "], ...(c.note || []).map((n) => [n, "campione conservazione "])]
+      .filter(([x]) => x)
+      .forEach(([x, label]) => {
+        if (has(label + x)) hits.push({ tab: null, where: "Campione e conservazione", text: x });
+      });
   }
   (d.limiti || []).forEach((l) => {
     if (has(l.t) || has(l.d)) hits.push({ tab: null, where: "Limiti di misura · " + l.t, text: l.d });
@@ -259,7 +262,7 @@ function searchDetail(item, term) {
   (d.prestazioni || []).forEach((l) => {
     if (has(l.t) || has(l.d)) hits.push({ tab: null, where: "Prestazioni · " + l.t, text: l.d });
   });
-  if (d.riferimento && has(d.riferimento)) hits.push({ tab: null, where: "Valori di riferimento", text: d.riferimento });
+  if (d.riferimento && has("valori di riferimento intervallo " + d.riferimento)) hits.push({ tab: null, where: "Valori di riferimento", text: d.riferimento });
   ["aumento", "diminuzione"].forEach((tab) => {
     (d[tab] || []).forEach((c, idx) => {
       const corr = (c.correlati || []).map((r) => r.p + " " + r.v).join(" ");
