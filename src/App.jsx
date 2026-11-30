@@ -102,6 +102,14 @@ function formatEntryTextHtml(text, profiles) {
   return html;
 }
 
+function daysOpen(item) {
+  const t = new Date(item.open_at || item.created_at || Date.now()).getTime();
+  return Math.max(0, Math.floor((Date.now() - t) / 86400000));
+}
+const agingLevel = (days) => (days >= 3 ? 3 : days >= 2 ? 2 : 1);
+const daysLabel = (d) => (d === 0 ? "oggi" : d === 1 ? "1 giorno" : d + " giorni");
+const isAgingComm = (e) => e.cc && e.email_sent && !e.done && !e.hidden;
+
 function extractMentions(text, profiles) {
   const names = (profiles || []).map((p) => p.display_name).filter(Boolean);
   return names.filter((name) => text.includes("@" + name));
@@ -209,6 +217,8 @@ export default function App() {
   const [updateAlert, setUpdateAlert] = useState(null);
   const [commBanner, setCommBanner] = useState(false);
   const commBannerChecked = React.useRef(false);
+  const [agingBanner, setAgingBanner] = useState(false);
+  const agingChecked = React.useRef(false);
 
   const currentUser = profile?.display_name || profile?.email || null;
   const isMaster = !!profile?.is_master;
@@ -378,6 +388,14 @@ export default function App() {
     commBannerChecked.current = true;
     if (pendingComms.length > 0) setCommBanner(true);
   }, [session, loading, pendingComms.length]);
+
+  const agingMine = entries.filter((e) => isAgingComm(e) && e.open_by === currentUser && daysOpen(e) >= 2);
+
+  useEffect(() => {
+    if (!session || loading || agingChecked.current) return;
+    agingChecked.current = true;
+    if (agingMine.length > 0) setAgingBanner(true);
+  }, [session, loading, agingMine.length]);
 
   const addEntry = async () => {
     const text = newEntryText.trim();
@@ -899,6 +917,29 @@ export default function App() {
             })}
             <button className="update-modal-ok comm-modal-ok" onClick={() => setCommBanner(false)}>Ho capito, vado a inviare</button>
             <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 8 }}>Il messaggio riappare a ogni accesso finché resta almeno una comunicazione non inviata.</div>
+          </div>
+        </div>
+      )}
+
+      {agingBanner && !commBanner && agingMine.length > 0 && (
+        <div className="update-overlay comm-overlay">
+          <div className="update-modal aging-modal">
+            <div className="update-modal-icon">⏳</div>
+            <div className="aging-modal-title">Voci ancora aperte</div>
+            <div className="update-modal-sub">Comunicazione già inviata, ma non chiuse. Se sono risolte, spunta il cerchietto.</div>
+            {agingMine.map((e) => {
+              const r = reparto(e.reparto);
+              const d = daysOpen(e);
+              const t = (e.text || "").length > 70 ? e.text.slice(0, 70) + "…" : e.text;
+              return (
+                <div className={"aging-modal-list" + (d >= 3 ? " red" : "")} key={e.id}>
+                  <div className="update-modal-reparto">{d >= 3 ? "🔴 " : ""}{r.icon} {r.label} · {daysLabel(d)}</div>
+                  <div className="update-modal-names">{t}</div>
+                  <a className="update-modal-link" onClick={() => { setSelectedReparto(e.reparto); setActivePanel("registro"); setAgingBanner(false); }}>Vai alla voce →</a>
+                </div>
+              );
+            })}
+            <button className="update-modal-ok" onClick={() => setAgingBanner(false)}>Ho capito</button>
           </div>
         </div>
       )}
@@ -1557,7 +1598,7 @@ function ItemRow({
   const canEdit = isMaster || item.open_by === currentUser;
 
   return (
-    <div className={"item " + (item.done ? "done " : "") + (item.cc ? "tagged" : "") + (item.cc && !item.email_sent && !item.done ? " da-inviare" : "") + (item.category === "urgenze" ? " urgente" : "") + (item.hidden ? " hidden-item" : "") + (stale ? " stale" : "") + (dueToday ? " due-today" : "")}>
+    <div className={"item " + (item.done ? "done " : "") + (item.cc ? "tagged" : "") + (item.cc && !item.email_sent && !item.done ? " da-inviare" : "") + (isAgingComm(item) ? " old" + agingLevel(daysOpen(item)) : "") + (item.category === "urgenze" ? " urgente" : "") + (item.hidden ? " hidden-item" : "") + (stale ? " stale" : "") + (dueToday ? " due-today" : "")}>
       <div className="chk" onClick={() => onToggle(item)} />
       <div className="item-b">
         <div className="item-top">
@@ -1574,6 +1615,18 @@ function ItemRow({
         </div>
 
         {hasUnseenUpdate(item, currentUser) && <div className="update-label">🔔 NUOVO AGGIORNAMENTO</div>}
+
+        {isAgingComm(item) && (() => {
+          const d = daysOpen(item);
+          const lv = agingLevel(d);
+          return (
+            <div className={"age-label a" + lv}>
+              {lv === 1 && <>⏳ COMUNICAZIONE INVIATA — da chiudere quando risolta · aperta da {daysLabel(d)}</>}
+              {lv === 2 && <>⏳ APERTA DA {daysLabel(d).toUpperCase()} — la comunicazione è stata inviata: se è risolta, spunta il cerchietto</>}
+              {lv === 3 && <>🔴 APERTA DA {daysLabel(d).toUpperCase()} — risolta? Chiudila (cerchietto) oppure aggiorna con una risposta</>}
+            </div>
+          );
+        })()}
 
         {item.cc && !item.email_sent && !item.done && <div className="todo-label">📣 DA COMUNICARE — non hai ancora premuto “Invia comunicazione”</div>}
 
