@@ -287,3 +287,16 @@ body { margin:0; font-family:'IBM Plex Sans', sans-serif; color:#1e293b; backgro
 .comm-modal-list { text-align:left; border:1px solid #fecaca; background:#fff7f7; border-radius:9px; padding:12px 14px; margin-bottom:10px; }
 .comm-modal-ok { background:#dc2626; }
 .comm-modal-ok:hover { background:#b91c1c; }
+
+/* ---- Voci con comunicazione inviata ma ancora aperte (età) ---- */
+.age-label { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; padding:5px 11px; border-radius:6px; margin:6px 0 2px; letter-spacing:.02em; }
+.age-label.a1 { background:#fffbeb; color:#92400e; border:1px solid #fde68a; }
+.age-label.a2 { background:#fde68a; color:#78350f; border:1px solid #f59e0b; }
+.age-label.a3 { background:#fee2e2; color:#991b1b; border:1px solid #fca5a5; }
+.item.old1 { border-left:5px solid #fbbf24; }
+.item.old2 { border-left:6px solid #f59e0b; background:#fffdf5; }
+.item.old3 { border-left:6px solid #dc2626; background:#fff7f7; border-color:#fecaca; }
+.aging-modal { border-top:6px solid #f59e0b; }
+.aging-modal-title { font-size:19px; font-weight:800; color:#92400e; margin-bottom:4px; }
+.aging-modal-list { text-align:left; border:1px solid #fde68a; background:#fffdf5; border-radius:9px; padding:12px 14px; margin-bottom:10px; }
+.aging-modal-list.red { border-color:#fecaca; background:#fff7f7; }
