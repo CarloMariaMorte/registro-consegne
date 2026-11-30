@@ -207,6 +207,8 @@ export default function App() {
   const [pwBusy, setPwBusy] = useState(false);
 
   const [updateAlert, setUpdateAlert] = useState(null);
+  const [commBanner, setCommBanner] = useState(false);
+  const commBannerChecked = React.useRef(false);
 
   const currentUser = profile?.display_name || profile?.email || null;
   const isMaster = !!profile?.is_master;
@@ -368,6 +370,14 @@ export default function App() {
 
     return () => supabase.removeChannel(channel);
   }, [session, fetchEntries, fetchBriefings, fetchDailyReports, fetchAllProfiles]);
+
+  const pendingComms = entries.filter((e) => e.cc && !e.email_sent && !e.done && !e.hidden);
+
+  useEffect(() => {
+    if (!session || loading || commBannerChecked.current) return;
+    commBannerChecked.current = true;
+    if (pendingComms.length > 0) setCommBanner(true);
+  }, [session, loading, pendingComms.length]);
 
   const addEntry = async () => {
     const text = newEntryText.trim();
@@ -866,6 +876,29 @@ export default function App() {
               <button className="dup-btn-verify" onClick={cancelDuplicateAndVerify}>🔍 Vai a verificare</button>
               <button className="dup-btn-continue" onClick={confirmDuplicateAndSave}>Continua comunque</button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {commBanner && pendingComms.length > 0 && (
+        <div className="update-overlay comm-overlay">
+          <div className="update-modal comm-modal">
+            <div className="update-modal-icon">📣</div>
+            <div className="comm-modal-title">Comunicazioni da inviare</div>
+            <div className="update-modal-sub">Queste voci hanno il tag Customer Care ma NON è ancora stato premuto “Invia comunicazione”.</div>
+            {pendingComms.map((e) => {
+              const r = reparto(e.reparto);
+              const t = (e.text || "").length > 70 ? e.text.slice(0, 70) + "…" : e.text;
+              return (
+                <div className="comm-modal-list" key={e.id}>
+                  <div className="update-modal-reparto">{r.icon} {r.label}</div>
+                  <div className="update-modal-names">{t} · aperta da {e.open_by}</div>
+                  <a className="update-modal-link" onClick={() => { setSelectedReparto(e.reparto); setActivePanel("registro"); setCommBanner(false); }}>Vai alla voce →</a>
+                </div>
+              );
+            })}
+            <button className="update-modal-ok comm-modal-ok" onClick={() => setCommBanner(false)}>Ho capito, vado a inviare</button>
+            <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 8 }}>Il messaggio riappare a ogni accesso finché resta almeno una comunicazione non inviata.</div>
           </div>
         </div>
       )}
@@ -1456,7 +1489,7 @@ function EmailBox({ item, onSend, sendingId, isMaster, onToggleManual }) {
       ) : (
         item.email_sent && <div className="email-sent-note">📧 Comunicazione inviata da <b>{item.email_sent_by}</b> · {fmtDateTime(item.email_sent_at)}</div>
       )}
-      <button className={"email-btn" + (item.email_error ? " email-btn-error" : "")} onClick={() => onSend(item)} disabled={isSending}>
+      <button className={"email-btn" + (item.email_error ? " email-btn-error" : "") + (!item.email_error && !item.email_sent && !item.done ? " big" : "")} onClick={() => onSend(item)} disabled={isSending}>
         {isSending ? "Invio in corso..." : item.email_error ? "Invia di nuovo" : item.email_sent ? "Invia di nuovo" : "📧 Invia comunicazione"}
       </button>
       {isMaster && (
@@ -1524,7 +1557,7 @@ function ItemRow({
   const canEdit = isMaster || item.open_by === currentUser;
 
   return (
-    <div className={"item " + (item.done ? "done " : "") + (item.cc ? "tagged" : "") + (item.category === "urgenze" ? " urgente" : "") + (item.hidden ? " hidden-item" : "") + (stale ? " stale" : "") + (dueToday ? " due-today" : "")}>
+    <div className={"item " + (item.done ? "done " : "") + (item.cc ? "tagged" : "") + (item.cc && !item.email_sent && !item.done ? " da-inviare" : "") + (item.category === "urgenze" ? " urgente" : "") + (item.hidden ? " hidden-item" : "") + (stale ? " stale" : "") + (dueToday ? " due-today" : "")}>
       <div className="chk" onClick={() => onToggle(item)} />
       <div className="item-b">
         <div className="item-top">
@@ -1541,6 +1574,8 @@ function ItemRow({
         </div>
 
         {hasUnseenUpdate(item, currentUser) && <div className="update-label">🔔 NUOVO AGGIORNAMENTO</div>}
+
+        {item.cc && !item.email_sent && !item.done && <div className="todo-label">📣 DA COMUNICARE — non hai ancora premuto “Invia comunicazione”</div>}
 
         {sharedHere && (
           <div className="share-badge" style={{ background: home.bg, color: home.text, border: `1px solid ${home.border}` }}>
