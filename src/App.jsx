@@ -399,6 +399,25 @@ export default function App() {
     await saveNewEntry(text, selectedReparto, activeCategory, newEntryCC, newEntryDate);
   };
 
+  const notifyMentions = async (names, text, repartoId, kind) => {
+    try {
+      const targets = (names || []).filter((n) => n && n !== currentUser);
+      if (targets.length === 0) return;
+      const { data } = await supabase.auth.getSession();
+      const token = data?.session?.access_token;
+      if (!token) return;
+      const res = await fetch("/api/send-mention", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ names: targets, text, reparto: reparto(repartoId).label, kind }),
+      });
+      const out = await res.json().catch(() => ({}));
+      if (!out.ok) setErrorMsg("Voce salvata, ma l'avviso email alla persona citata non è partito" + (out.error ? " (" + out.error + ")" : "") + ".");
+    } catch (e) {
+      setErrorMsg("Voce salvata, ma l'avviso email alla persona citata non è partito.");
+    }
+  };
+
   const saveNewEntry = async (text, targetReparto, targetCategory, targetCC, targetDate) => {
     setNewEntryText("");
     setNewEntryCC(false);
@@ -417,6 +436,7 @@ export default function App() {
     if (error) { setErrorMsg("Errore nel salvare la voce: " + error.message); return; }
     setErrorMsg(null);
     fetchEntries();
+    notifyMentions(mentions, text, targetReparto, "nota");
   };
 
   const confirmDuplicateAndSave = async () => {
@@ -485,6 +505,7 @@ export default function App() {
     if (error) { setErrorMsg("Errore nell'inviare la risposta: " + error.message); return; }
     setErrorMsg(null);
     fetchEntries();
+    notifyMentions(extractMentions(text, allProfiles), text, item.reparto, "risposta");
   };
 
   const sendCommunication = async (item) => {
